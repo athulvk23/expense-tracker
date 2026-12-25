@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+build/
+dist/
+
+# Personal data and credentials
+client_secret*
+*.csv
+*.xlsx
+.env
