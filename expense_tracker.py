@@ -2,12 +2,13 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import csv
 import os
+import re
 
 class ExpenseTracker:
     def __init__(self, root):
         self.root = root
         self.root.title("Expense Tracker")
-        self.root.geometry("600x400")
+        self.root.geometry("860x860")
         
         self.expenses = []
         self.file_name = "expenses.csv"
@@ -110,6 +111,17 @@ class ExpenseTracker:
         tk.Button(button_frame, text="Import Statement", command=self.import_statement, width=17, bg="#e8f5e9").pack(side=tk.LEFT, padx=5)
         tk.Button(button_frame, text="Export Data", command=self.export_data, width=15, bg="#e0f7fa").pack(side=tk.LEFT, padx=5)
         tk.Button(button_frame, text="Clear All Data", command=self.clear_all_data, width=15).pack(side=tk.LEFT, padx=5)
+        # Grid weight configuration
+        self.root.grid_rowconfigure(7, weight=1)
+        self.root.grid_columnconfigure(2, weight=1)
+
+        # Bind double-click and Return key for editing
+        self.tree.bind("<Double-1>", self.edit_expense)
+        self.tree.bind("<Return>", self.edit_expense)
+        
+        # Enable multiple selection with keyboard
+        self.tree.bind("<Control-a>", lambda e: self.tree.selection_set(self.tree.get_children()))
+
     def import_statement(self):
         import pandas as pd
         from tkinter.filedialog import askopenfilename
@@ -140,28 +152,29 @@ class ExpenseTracker:
             messagebox.showerror("Import Error", "Could not auto-detect columns. Please ensure your file has 'Amount', 'Date', and 'Description' columns.")
             return
         def auto_category(desc):
-            desc = str(desc).lower()
-            if any(w in desc for w in ["salary", "credit", "deposit"]):
+            # Match the start of a word, so "parent" and "current" are not rent
+            desc = " " + re.sub(r"[^a-z0-9]+", " ", str(desc).lower())
+            if any(" " + w in desc for w in ["salary", "credit", "deposit"]):
                 return "Income", "Salary"
-            if any(w in desc for w in ["sip", "mutual", "fund"]):
+            if any(" " + w in desc for w in ["sip", "mutual", "fund"]):
                 return "Investment", "Mutual Fund"
-            if any(w in desc for w in ["stock", "share", "equity"]):
+            if any(" " + w in desc for w in ["stock", "share", "equity"]):
                 return "Investment", "Stocks"
-            if any(w in desc for w in ["gold"]):
+            if any(" " + w in desc for w in ["gold"]):
                 return "Investment", "Gold"
-            if any(w in desc for w in ["rent"]):
+            if any(" " + w in desc for w in ["rent"]):
                 return "Expense", "Rent"
-            if any(w in desc for w in ["food", "restaurant", "cafe"]):
+            if any(" " + w in desc for w in ["food", "restaurant", "cafe"]):
                 return "Expense", "Food"
-            if any(w in desc for w in ["fuel", "petrol", "diesel"]):
+            if any(" " + w in desc for w in ["fuel", "petrol", "diesel"]):
                 return "Expense", "Transport"
-            if any(w in desc for w in ["electric", "water", "bill"]):
+            if any(" " + w in desc for w in ["electric", "water", "bill"]):
                 return "Expense", "Utilities"
-            if any(w in desc for w in ["shopping", "amazon", "flipkart"]):
+            if any(" " + w in desc for w in ["shopping", "amazon", "flipkart"]):
                 return "Expense", "Shopping"
-            if any(w in desc for w in ["medical", "hospital", "pharmacy"]):
+            if any(" " + w in desc for w in ["medical", "hospital", "pharmacy"]):
                 return "Expense", "Medical"
-            if any(w in desc for w in ["saving", "sb account"]):
+            if any(" " + w in desc for w in ["saving", "sb account"]):
                 return "Saving", "Bank"
             return "Expense", "Other"
         imported = 0
@@ -191,17 +204,6 @@ class ExpenseTracker:
         self.update_total()
         messagebox.showinfo("Import Complete", f"Imported {imported} new transactions.")
 
-        # Grid weight configuration
-        self.root.grid_rowconfigure(7, weight=1)
-        self.root.grid_columnconfigure(2, weight=1)
-
-        # Bind double-click and Return key for editing
-        self.tree.bind("<Double-1>", self.edit_expense)
-        self.tree.bind("<Return>", self.edit_expense)
-        
-        # Enable multiple selection with keyboard
-        self.tree.bind("<Control-a>", lambda e: self.tree.selection_set(self.tree.get_children()))
-        
     def add_expense(self):
         from datetime import datetime
         type_ = self.type_var.get()
@@ -490,7 +492,7 @@ class ExpenseTracker:
         self.balance_label.config(text=f"Balance Money: \u20B9{balance_money:,.2f}")
 
     def save_expenses(self):
-        with open(self.file_name, 'w', newline='') as f:
+        with open(self.file_name, 'w', newline='', encoding='utf-8') as f:
             writer = csv.writer(f)
             writer.writerow(["Type", "Amount", "Category", "Description", "Date", "Recurring", "Frequency"])
             writer.writerows(self.expenses)
@@ -500,9 +502,13 @@ class ExpenseTracker:
         self.expenses = []
         today = datetime.now().date()
         if os.path.exists(self.file_name):
-            with open(self.file_name, 'r') as f:
-                reader = csv.reader(f)
-                rows = list(reader)
+            try:
+                with open(self.file_name, 'r', newline='', encoding='utf-8') as f:
+                    rows = list(csv.reader(f))
+            except UnicodeDecodeError:  # file saved by an earlier version
+                with open(self.file_name, 'r', newline='') as f:
+                    rows = list(csv.reader(f))
+            if rows:
                 if rows and (rows[0] == ["Type", "Amount", "Category", "Description", "Date", "Recurring", "Frequency"] or rows[0] == ["Type", "Amount", "Category", "Description", "Date", "Recurring"]):
                     rows = rows[1:]
                 # Upgrade old rows to new format

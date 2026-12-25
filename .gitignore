@@ -8,3 +8,4 @@ client_secret*
 *.csv
 *.xlsx
 .env
+.pytest_cache/
